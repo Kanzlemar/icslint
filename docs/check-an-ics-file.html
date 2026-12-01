@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to check an .ics file — icslint by RakTikoo</title>
+<meta name="description" content="How to lint an iCalendar (.ics) file with icslint by RakTikoo: install it, point it at a file or folder, and read findings that name the line, the rule, and the source. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to check an .ics file</h1>
+
+<p>An <code>.ics</code> file that a calendar app refuses to import usually
+fails for a reason that is provable from the file itself. This page is the
+procedure, with <a href="https://github.com/RakTikoo/icslint">icslint by
+RakTikoo</a> as the worked example: install it once, point it at a file
+or a folder, and read findings that name the line, the rule, and the
+source. The check is offline and deterministic — nothing leaves your
+machine, and the same file always gets the same answer.</p>
+
+<h2>1. Install icslint</h2>
+
+<pre><code>pip install git+https://github.com/RakTikoo/icslint</code></pre>
+
+<p>(Python 3.10+, zero dependencies. Other routes — a release wheel,
+pipx, uv, Homebrew, Scoop — are in the
+<a href="https://github.com/RakTikoo/icslint">repository</a>.)</p>
+
+<h2>2. Check the file</h2>
+
+<p>Pass any mix of files and folders. Folders are scanned recursively
+for <code>*.ics</code> files; overlapping paths count once, and one
+tally covers all inputs:</p>
+
+<pre><code>icslint check &lt;file-or-folder&gt; [&lt;file-or-folder&gt; ...] [--strict] [--format text|json]</code></pre>
+
+<p>The repository ships <code>examples/broken.ics</code>, a small
+calendar with five seeded defects. A real run (icslint 0.1.0,
+2026-11-30) prints:</p>
+
+<pre><code>$ icslint check examples/broken.ics
+examples/broken.ics:4: ERROR V02 [VEVENT[UID=broken-1@example.com]] This VEVENT has no DTSTAMP. Every VEVENT, VTODO, VJOURNAL and VFREEBUSY must include one — a missing DTSTAMP is the documented cause of Google Calendar's 'Unable to launch event' failure. (RFC 5545 §3.6.1–§3.6.4 ABNFs; §3.8.7.2; importer behaviour: Terence Eden, Jul 2026 (missing DTSTAMP is the documented cause of Google's 'Unable to launch event'))
+examples/broken.ics:14: ERROR E02 [VEVENT[UID=broken-2@example.com]] DTEND (20260601T090000Z) is not later than DTSTART (20260601T100000Z). The end of an event must be later than its start. (RFC 5545 §3.8.2.2 (and §3.8.2.3 for DUE); importer behaviour: csvtoics.app, Aug 2026 §5 (equal all-day dates are a zero-length event some importers drop))
+examples/broken.ics:21: ERROR R03 [VEVENT[UID=broken-3@example.com]] This RRULE carries both COUNT and UNTIL. They must not occur in the same recurrence rule — pick one. (RFC 5545 §3.3.10 ('MUST NOT occur in the same recur'); importer behaviour: csvtoics.app, Aug 2026 §12)
+examples/broken.ics:22: WARNING W01 [VEVENT[UID=broken-3@example.com]] SUMMARY contains an unescaped ';'. In a TEXT value, ';' and ',' must be escaped with a backslash — Outlook truncates the value at an unescaped semicolon. (RFC 5545 §3.3.11 (MUST be escaped); importer behaviour: SpreadEvent, Apr 2026 (Outlook truncates the value at an unescaped semicolon))
+examples/broken.ics:25: ERROR V04 [VEVENT[UID=broken-3@example.com]] UID 'broken-3@example.com' is used by more than one component with the same RECURRENCE-ID (none). A UID must be globally unique; importers treat a repeat as an update to the first event, not as a new one. Components sharing a UID with different RECURRENCE-IDs are legal overrides and are not flagged. (RFC 5545 §3.8.4.7 and §3.8.4.4; importer behaviour: csvtoics.app, Aug 2026 §6 (Google treats a repeated UID as an update; Outlook may refuse))
+icslint: 1 file checked, 4 errors, 1 warning
+$ echo $?
+1</code></pre>
+
+<p>Every finding gives the file, the physical line where the offending
+content line starts, the component, the rule ID, the severity, a
+plain-language explanation, and its source — an RFC 5545 section, or a
+named importer source labelled <em>Importer behaviour</em>.</p>
+
+<p>A clean file is silent:</p>
+
+<pre><code>$ icslint check examples/clean.ics
+icslint: 1 file checked, no findings</code></pre>
+
+<h2>3. Read the exit code</h2>
+
+<table>
+  <tr><th>Exit code</th><th>Meaning</th><th>What to do</th></tr>
+  <tr><td>0</td><td>No errors (warnings allowed).</td><td>Nothing required. Read any warnings if you want the file to be strict-clean.</td></tr>
+  <tr><td>1</td><td>At least one error — or any warning under <code>--strict</code>.</td><td>Fix the lines the findings name, in the generator that produced the file if you have one.</td></tr>
+  <tr><td>2</td><td>Usage error or unreadable input.</td><td>Check the path and the command line; the message is one line and names the problem.</td></tr>
+</table>
+
+<p>Because the verdict is an exit code, the same check works as a CI
+gate. The repo is also a composite GitHub Action:</p>
+
+<pre><code>- uses: RakTikoo/icslint@main
+  with:
+    path: calendars/</code></pre>
+
+<p><code>--format json</code> emits the same findings as JSON for other
+tooling.</p>
+
+<h2>Honest limits</h2>
+
+<p>icslint never expands an RRULE into instances and never judges
+VTIMEZONE transition semantics — it checks form, not the calendar the
+form describes. It also never edits your file. The full limits list is
+on the <a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/icslint">repository</a>; the rule
+and test numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/icslint">icslint by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why won't my .ics file import? — icslint by RakTikoo</title>
+<meta name="description" content="Calendar imports fail for provable reasons: a missing DTSTAMP, a repeated UID, an end before the start, a bad RRULE. icslint checks an .ics file locally against RFC 5545 and documented Google, Outlook and Apple importer failures, and names the exact line and rule.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "icslint by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/icslint"
+}
+</script>
+</head>
+<body>
+
+<h1>Why won't my .ics file import?</h1>
+
+<p><strong>Most calendar import failures have a provable cause inside the
+file.</strong> Google Calendar, Outlook and Apple Calendar reject, drop or
+mangle events for reasons that are written down — in RFC 5545, the
+iCalendar specification, and in documented importer behaviour. The failure
+message, when there is one, rarely tells you which line did it.</p>
+
+<p><a href="https://github.com/RakTikoo/icslint">icslint</a> checks an
+<code>.ics</code> file locally against 67 such rules and reports every
+finding with the file, the line, the rule ID, a plain-language
+explanation, and its source — an RFC 5545 section, or a named importer
+source. The two are never blended silently. Nothing is uploaded: the
+check runs on your machine, offline, with no timezone database.</p>
+
+<h2>Common import failures it catches</h2>
+
+<table>
+  <tr><th>What is wrong</th><th>Rule</th><th>What importers do</th></tr>
+  <tr><td>A VEVENT with no DTSTAMP</td><td>V02</td><td>The documented cause of Google Calendar's "Unable to launch event" failure.</td></tr>
+  <tr><td>The same UID used by two events</td><td>V04</td><td>Google treats the repeat as an update to the first event; Outlook may refuse.</td></tr>
+  <tr><td>DTEND not later than DTSTART</td><td>E02</td><td>A zero-length or backwards event; some importers drop equal all-day dates.</td></tr>
+  <tr><td>An RRULE carrying both COUNT and UNTIL</td><td>R03</td><td>RFC 5545 forbids the combination; importers handle it inconsistently.</td></tr>
+  <tr><td>An unescaped <code>;</code> or <code>,</code> in a SUMMARY</td><td>W01</td><td>Outlook truncates the value at the unescaped semicolon.</td></tr>
+  <tr><td>Lines ending in bare LF instead of CRLF</td><td>S01</td><td>Strict parsers reject or misread the file.</td></tr>
+  <tr><td>VERSION missing, or not 2.0</td><td>C04 / C05</td><td>The VCALENDAR envelope RFC 5545 requires is incomplete.</td></tr>
+  <tr><td>A TZID with no VTIMEZONE in the file</td><td>T03</td><td>A warning, not an error: Google, Outlook and Apple resolve known IANA names without one.</td></tr>
+</table>
+
+<p>The full rule table — all 67 rules, each with its source — is in the
+<a href="https://github.com/RakTikoo/icslint">repository README</a>.</p>
+
+<h2>Install</h2>
+
+<p>icslint is pure Python (3.10+), with zero dependencies:</p>
+
+<pre><code>pip install git+https://github.com/RakTikoo/icslint
+icslint check &lt;file-or-folder&gt;</code></pre>
+
+<p>Other routes — a release wheel, pipx, uv, Homebrew, Scoop, and a
+composite GitHub Action for CI — are in the
+<a href="https://github.com/RakTikoo/icslint">repository</a>.</p>
+
+<h2>Exit codes</h2>
+
+<table>
+  <tr><th>Exit code</th><th>Meaning</th></tr>
+  <tr><td>0</td><td>No errors (warnings allowed).</td></tr>
+  <tr><td>1</td><td>At least one error — or any warning under <code>--strict</code>.</td></tr>
+  <tr><td>2</td><td>Usage error or unreadable input, always as a one-line message, never a traceback.</td></tr>
+</table>
+
+<p>The exit codes make icslint usable as a CI gate: check the calendar
+files a build generates, before anyone tries to import them.</p>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="check-an-ics-file.html">How to check an .ics file</a> — the check run on a file with five seeded defects, and on a clean file, with the real output.</li>
+  <li><a href="numbers.html">Measured results</a> — the rule count, the test suite, and the valid-file corpus that must produce zero findings.</li>
+</ul>
+
+<h2>What this is not</h2>
+
+<p>icslint reports only what can be proven from the file alone. Stated
+plainly, it does <strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Expand recurrences.</strong> It checks an RRULE's syntax and the cross-checks the spec states, but never generates the instances — so it cannot tell you whether an EXDATE matches a real occurrence.</li>
+  <li><strong>Judge timezone transitions.</strong> It checks that VTIMEZONE components exist and are well-formed, never whether an offset is correct or a local time falls in a DST gap.</li>
+  <li><strong>Fix or convert anything.</strong> The tool reports; it never edits your file.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/icslint">icslint by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
