@@ -135,7 +135,11 @@ These are not fine print — they define what this tool is.
   fallback. The worked example is T03 (a TZID with no VTIMEZONE in
   the file): the RFC says a VTIMEZONE MUST be supplied, but Google,
   Outlook and Apple resolve known IANA names without one — so it is
-  a warning, not an error.
+  a warning, not an error. For common Windows names such as
+  `Pacific Standard Time`, T03 instead explains why the name may
+  not resolve and suggests adding a matching VTIMEZONE. The list
+  is a small, offline subset of Unicode CLDR 46; other names still
+  get the general warning when their definition is missing.
 - **Citations say what the source actually says.** Where an importer
   source's own lint is *more lenient* than icslint — csvtoics.app's
   validator, for instance, only *warns* on a duplicate UID, a

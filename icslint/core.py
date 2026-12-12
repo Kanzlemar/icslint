@@ -409,6 +409,22 @@ def _value_param(prop: Prop):
     return None
 
 
+# Selected Windows IDs from Unicode CLDR 46, pinned 2026-12-12:
+# common/supplemental/windowsZones.xml (mapZone other, territory="001").
+# Match whole IDs only; a custom TZID can also end in "Standard Time".
+_WINDOWS_TZIDS = frozenset({
+    "Alaskan Standard Time", "Hawaiian Standard Time",
+    "Pacific Standard Time", "Mountain Standard Time",
+    "Central Standard Time", "Eastern Standard Time",
+    "Atlantic Standard Time", "GMT Standard Time",
+    "W. Europe Standard Time", "Central Europe Standard Time",
+    "Romance Standard Time", "India Standard Time",
+    "China Standard Time", "Singapore Standard Time",
+    "Tokyo Standard Time", "Korea Standard Time",
+    "AUS Eastern Standard Time", "New Zealand Standard Time",
+})
+
+
 def _tzid_param(prop: Prop):
     vals = prop.params.get("TZID")
     if vals:
@@ -990,6 +1006,13 @@ class _Linter:
                     continue
                 tzid = _tzid_param(prop)
                 if tzid is not None and tzid not in defined:
+                    if tzid in _WINDOWS_TZIDS:
+                        self.add(prop.line, "T03", node.label(),
+                                 f"TZID {tzid!r} is a Windows time zone name, "
+                                 "but the file has no matching VTIMEZONE. "
+                                 "Importers may not recognise the name. "
+                                 "Include a VTIMEZONE with this TZID.")
+                        continue
                     self.add(prop.line, "T03", node.label(),
                              f"TZID {tzid!r} is referenced here but the file "
                              "contains no VTIMEZONE defining it. Importers "
