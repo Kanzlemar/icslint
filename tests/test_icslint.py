@@ -218,6 +218,32 @@ class TestAntiRules(unittest.TestCase):
 
 
 class TestEdgeCases(unittest.TestCase):
+    def test_undefined_windows_tzid(self):
+        # The same name appears unquoted on DTSTART and quoted on DTEND.
+        findings = _lint_fixture(REGRESSIONS, "windows_tzid.ics")
+        self.assertEqual([(f.line, f.rule, f.severity) for f in findings],
+                         [(7, "T03", "WARNING"), (8, "T03", "WARNING")])
+        for f in findings:
+            self.assertIn("Pacific Standard Time", f.message)
+            self.assertIn("Windows", f.message)
+            self.assertIn("VTIMEZONE", f.message)
+
+    def test_t03_windows_message_requires_an_exact_match(self):
+        data = _read(os.path.join(REGRESSIONS, "windows_tzid.ics"))
+        for name in (b"America/Los_Angeles", b"Local Pacific Standard Time"):
+            with self.subTest(name=name):
+                findings = lint_bytes(data.replace(b"Pacific Standard Time", name),
+                                      "other.ics")
+                self.assertEqual([f.rule for f in findings], ["T03", "T03"])
+                for f in findings:
+                    self.assertNotIn("Windows", f.message)
+                    self.assertIn("IANA", f.message)
+
+    def test_defined_windows_tzid_is_silent(self):
+        data = _read(os.path.join(VALID, "outlook.ics"))
+        self.assertIn(b"TZID:Eastern Standard Time", data)
+        self.assertEqual(lint_bytes(data, "outlook.ics"), [])
+
     def test_empty_file_reports_c01_not_a_crash(self):
         findings = lint_bytes(b"", "empty.ics")
         self.assertEqual({f.rule for f in findings}, {"C01"})

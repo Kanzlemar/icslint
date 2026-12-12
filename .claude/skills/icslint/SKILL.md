@@ -40,6 +40,8 @@ Findings print one per line: `file:line: ERROR|WARNING RULE-ID [COMPONENT[UID=..
 - `1` — at least one error, or any warning under `--strict`.
 - `2` — usage error or unreadable input, always a one-line message, never a traceback.
 
+For a TZID with no matching VTIMEZONE, warning T03 identifies common Windows time zone names such as `Pacific Standard Time`. It does not map them to IANA names.
+
 Zero findings on a file is a meaningful result: legal constructs such as a missing SUMMARY, a missing DTEND, floating times, lowercase property names, `X-` properties, or an RRULE with neither COUNT nor UNTIL are deliberately silent.
 
 ## Limits
